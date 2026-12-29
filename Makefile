@@ -1,31 +1,37 @@
+# Refhraktor. Sources under src/<target>, outputs under build/<target>.
+#
+#   src/a26          the original 2600 game (dasm)     -> build/a26
+#   src/a26_elf_poc  ELF proof of concept (C, vcsLib)  -> build/a26_elf_poc
+#
+#   make             build everything
+#   make publish     also dated copies of the a26 ROMs in publish/
+#   make test        the ELF POC's host harness and Stella scenarios
+#   make clean
+#
+# Tools: see tools.mk.
 
-DEFAULT_TARGET: all
+.PHONY: all build build-a26 build-a26-elf-poc publish test fuzz stella clean
 
-ROMDIR = roms
-INCS = $(wildcard _*.asm) $(wildcard include/*.h)
-ASMS = refhraktor.asm
-SYSTEMS = NTSC PAL60
-ROMS = $(foreach ASM, $(ASMS), $(foreach SYSTEM,$(SYSTEMS),$(ROMDIR)/$(ASM:.asm=)_$(SYSTEM).bin))
-TIMESTAMP = `date +"%Y%m%d"`
-PUBLISHDIR = publish
+all: build
 
-all: $(PUBLISHDIR) $(ROMDIR) $(ROMS) 
+build: build-a26 build-a26-elf-poc
 
-$(PUBLISHDIR):
-	mkdir -p $@
-	touch $@
+build-a26:
+	$(MAKE) -C src/a26 build
 
-$(ROMDIR):
-	mkdir -p $@
-	touch $@
+build-a26-elf-poc:
+	$(MAKE) -C src/a26_elf_poc build
 
-$(ROMS): $(ASMS) $(INCS)
-	$(eval ASM := $(word 2,$(subst _, ,$(subst /, ,$@))))
-	$(eval SYSTEM := $(word 2,$(subst ., ,$(subst _, ,$@))))
-	dasm $(ASM).asm -Iinclude -p10 -f3 -v4 -o$@ -s$(@:.bin=.sym) -l$(@:.bin=.lst) -MSYSTEM=$(SYSTEM) > $(@:.bin=.log)
-	cat $(SYSTEM).script > $(@:.bin=.script)
-	cp $@ $(PUBLISHDIR)/$(ASM)_$(SYSTEM)_$(TIMESTAMP).bin
+publish:
+	$(MAKE) -C src/a26 publish
 
-.PHONY: clean
+fuzz:
+	$(MAKE) -C src/a26_elf_poc fuzz
+
+stella:
+	$(MAKE) -C src/a26_elf_poc stella
+
+test: fuzz stella
+
 clean:
-	rm $(ROMDIR)/*
+	rm -rf build
