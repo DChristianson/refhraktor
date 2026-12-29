@@ -1,2 +1,5 @@
 roms
 data
+build/
+local.mk
+**/.DS_Store
